@@ -473,8 +473,13 @@ end
         Dict{String, Any}("k" => "v", "t" => "", "c" => "w")
 
     # A quoted attribute can contain tag delimiters and the other quote character.
-    @test Figgy.XmlObject("""<root><host requires=">=12">db.example</host></root>""").figs ==
-        Dict("host" => "db.example")
+    host = Figgy.XmlObject("""<root><host requires=">=12">db.example</host></root>""")
+    @test host.figs == Dict("host" => "db.example")
+    # The XML host overrides the JSON default while other settings come from JSON.
+    defaults = Figgy.JsonObject("""{"host":"localhost","port":5432,"enabled":true}""")
+    config = Figgy.load!(Figgy.Store(), host, defaults; log=false)
+    @test Dict(config) == Dict("host" => "db.example", "port" => "5432", "enabled" => "true")
+
     xml = """
     <root condition='a > "b"'>
         <nested>
