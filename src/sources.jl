@@ -392,6 +392,7 @@ can be a path to an xml file, a `String` which is itself xml data, or a
 `Vector{UInt8}` of xml data.
 Xml declarations (`<?xml ...?>`), comments (`<!-- ... -->`), and doctypes
 are skipped; self-closing tags like `<key/>` are parsed as `key => ""`.
+Attributes are ignored, including any `>` or `/>` inside their quoted values.
 Element text values have surrounding whitespace trimmed, entity references
 (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&#NN;`, `&#xHH;`) decoded, and
 `<![CDATA[...]]>` sections kept verbatim.
@@ -575,12 +576,18 @@ function readxml(buf, pos, len, b)
     while true
         pos > len && throw(EOFError())
         b = getbyte(buf, pos)
-        #TODO: handle escaped closing tags?
         if b == UInt8('>')
             break
         elseif b == UInt8('/') && pos < len && getbyte(buf, pos + 1) == UInt8('>')
             selfclosing = true
             foundspace = true
+        elseif foundspace && (b == UInt8('"') || b == UInt8('\''))
+            # Only the matching quote ends an attribute value.
+            while true
+                pos += 1
+                pos > len && throw(EOFError())
+                getbyte(buf, pos) == b && break
+            end
         else
             foundspace = foundspace || _xml_whitespace(b)
             keylen += !foundspace
