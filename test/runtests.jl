@@ -472,6 +472,20 @@ end
     @test Figgy.XmlObject("<root>\n<k\n  a=\"1\">v</k>\n<t\ta=\"1\"/><c>w</c\r\n></root >").figs ==
         Dict{String, Any}("k" => "v", "t" => "", "c" => "w")
 
+    # A quoted attribute can contain tag delimiters and the other quote character.
+    @test Figgy.XmlObject("""<root><host requires=">=12">db.example</host></root>""").figs ==
+        Dict("host" => "db.example")
+    xml = """
+    <root condition='a > "b"'>
+        <nested>
+            <key label="a '>' b" hint='use "/>" here'>value</key>
+            <empty label='a > b'/>
+        </nested>
+    </root>
+    """
+    @test Figgy.XmlObject(Vector{UInt8}(xml), "nested").figs == Dict("key" => "value", "empty" => "")
+    @test_throws EOFError Figgy.XmlObject("""<root><key label="unfinished>value</key></root>""")
+
     # entity references are decoded; CDATA sections are kept verbatim
     x = Figgy.XmlObject("""
     <root>
